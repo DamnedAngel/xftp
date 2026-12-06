@@ -54,11 +54,11 @@ CFG_WRITTEN = ("* | HOST=%(ip)s | PORT=2121 | USER=msx | PASS=Secret1\r\nA:\\ | 
 SCENARIOS = {
     # cfg (or None), command line, wanted remote files, exit code, text on the screen, server options
     "cfg": (CFG, "*.ROM,*.BIN", ["GAME.ROM", "small.rom", "empty.rom", "big.bin", "Long Name File.rom", "crlf.bin"],
-            0, "6 of 6 files", {}),
+            0, "6 files transferred (", {}),
     "cmdline": (None, "HOST=%(ip)s PORT=2121 USER=msx PASS=Secret1 DIR=/pub MASK=g*.rom", ["GAME.ROM"], 0,
-                "1 of 1 files", {"name_prefix": True, "announce": False}),
-    "cfgmask": (CFG, "/V", ["GAME.ROM", "small.rom", "empty.rom", "Long Name File.rom"], 0, "4 of 4 files", {}),
-    "nodrive": (CFG_NODRIVE, "", ["GAME.ROM", "small.rom", "empty.rom", "Long Name File.rom"], 0, "4 of 4 files", {}),
+                "1 file transferred (", {"name_prefix": True, "announce": False}),
+    "cfgmask": (CFG, "/V", ["GAME.ROM", "small.rom", "empty.rom", "Long Name File.rom"], 0, "4 files transferred (", {}),
+    "nodrive": (CFG_NODRIVE, "", ["GAME.ROM", "small.rom", "empty.rom", "Long Name File.rom"], 0, "4 files transferred (", {}),
     "defaults": (CFG_DEFAULTS, "", ["GAME.ROM", "small.rom", "empty.rom", "Long Name File.rom"], 0, "Go on (Y/N)? Y",
                  {"answer": "y"}),
     "defaultsno": (CFG_DEFAULTS, "", [], 8, "Go on (Y/N)? N", {"answer": "n"}),
@@ -66,23 +66,24 @@ SCENARIOS = {
               "| DIR=pub | MASK=*.ROM", {"cfg_after": CFG_WRITTEN}),   # the screen shows \ as a yen sign
     # run from A:\SUB: XFTP.CFG is found through PROGRAM (in A:\), the folder line is A:\SUB; the files go to
     # A:\SUB (not checked: the image reader only sees the root), A:\ gets nothing
-    "subdir": (CFG + "A:\\SUB\\ | DIR=pub | MASK=small.rom\r\n", "", [], 0, "1 of 1 files", {"cwd": "SUB"}),
+    "subdir": (CFG + "A:\\SUB\\ | DIR=pub | MASK=small.rom\r\n", "", [], 0, "1 file transferred (", {"cwd": "SUB"}),
     "badpass": (CFG, "PASS=wrong", [], 4, "login refused", {}),
     "nodir": (CFG, "DIR=nothere", [], 5, "remote directory not found", {}),
     "nomatch": (CFG, "*.XYZ", [], 0, "No files match", {}),
     "noserver": (None, "*.ROM", [], 1, "no server", {}),
+    "help": (None, "/?", [], 0, "Made with Anthropic Claude", {}),
     # the adapter never reports the close of the data connection: the end comes from SIZE, or else from
     # the 226 on the control connection after 5 s without data
     "noclose": (CFG, "*.ROM,*.BIN", ["GAME.ROM", "small.rom", "empty.rom", "big.bin", "Long Name File.rom", "crlf.bin"],
-                0, "6 of 6 files", {"hold_data": True}),
+                0, "6 files transferred (", {"hold_data": True}),
     "noclose2": (CFG, "*.ROM,*.BIN", ["GAME.ROM", "small.rom", "empty.rom", "big.bin", "Long Name File.rom", "crlf.bin"],
-                 0, "6 of 6 files", {"hold_data": True, "size_cmd": False, "announce": False}),
+                 0, "6 files transferred (", {"hold_data": True, "size_cmd": False, "announce": False}),
     "esc": (CFG, "big.bin", [], 8, "cancelled", {}),
     "ctrlstop": (CFG, "big.bin", [], None, "BIG.BIN", {}),
     # the FTP server running on this PC (port 21, anonymous, root = Documents\msx): the files go to
     # xftp/.emu/realftp/pub, inside its root
     "real": ("*|HOST=%(ip)s\r\nA:\\|DIR=/DEV/projects/xftp/.emu/realftp/pub|MASK=*.ROM,*.BIN\r\n", "",
-             ["GAME.ROM", "small.rom", "empty.rom", "big.bin", "Long Name File.rom", "crlf.bin"], 0, "6 of 6 files",
+             ["GAME.ROM", "small.rom", "empty.rom", "big.bin", "Long Name File.rom", "crlf.bin"], 0, "6 files transferred (",
              {"real": True}),
 }
 

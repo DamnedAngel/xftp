@@ -152,6 +152,7 @@ static byte serverIp[4];
 static byte ctl, data;							// connection numbers
 static byte ctlOpen, dataOpen, unapiOk;
 static byte fileOpen, fileHandle;
+static byte openLine;							// a file's line is on the screen without its CR LF
 static char localName[13];
 static uint ctlLen, ctlPos;
 static char line[256];							// last line from the server
@@ -182,6 +183,17 @@ static void outLn(const char* s)
 {
 	out(s);
 	out("\r\n");
+	openLine = 0;
+}
+
+// /V: a line of the FTP dialogue, below the file's line if one is open
+static void outDialogue(const char* prefix)
+{
+	if (openLine) {
+		out("\r\n");
+		openLine = 0;
+	}
+	out(prefix);
 }
 
 static void outU(unsigned long v)
@@ -494,7 +506,7 @@ static uint reply(void)
 
 	getLine();
 	if (verbose) {
-		out("< ");
+		outDialogue("< ");
 		outLn(line);
 	}
 	if (!isDigit(line[0]) || !isDigit(line[1]) || !isDigit(line[2])) {
@@ -507,7 +519,7 @@ static uint reply(void)
 		do {
 			getLine();
 			if (verbose) {
-				out("< ");
+				outDialogue("< ");
 				outLn(line);
 			}
 		} while (memcmp(line, first, 3) != 0 || line[3] == '-');
@@ -531,7 +543,7 @@ static void sendCommand(const char* verb, const char* arg)
 	}
 	if (verbose) {
 		cmdBuf[n] = 0;
-		out("> ");
+		outDialogue("> ");
 		outLn(arg && verb[0] == 'P' && verb[1] == 'A' && verb[2] == 'S' ? "PASS ****" : cmdBuf);
 	}
 	cmdBuf[n++] = '\r';
@@ -801,17 +813,29 @@ static void writeBuf(uint n)
 	}
 }
 
+// The local name, padded: the sizes start in column 16 on every line
+#define NAME_WIDTH		15
+static void outName(void)
+{
+	byte n = strlen(localName);
+
+	out(localName);
+	while (n++ < NAME_WIDTH) {
+		out(" ");
+	}
+}
+
 static void progress(unsigned long got, unsigned long size)
 {
 	out("\r");
-	out(localName);
-	out("  ");
+	outName();
 	outU(got);
 	if (size) {
 		out(" of ");
 		outU(size);
 	}
-	out(" bytes");
+	out(" bytes\033K");							// ESC K: no leftover of a longer line before
+	openLine = 1;
 }
 
 // SIZE (in binary mode: the exact length), or 0 if the server does not say
@@ -850,8 +874,8 @@ static void download(const char* remote)
 	uint fill = 0, n, code;
 
 	toLocal(remote);
-	out(localName);
-	out("  ");
+	outName();
+	openLine = 1;
 	size = remoteSize(remote);
 	openData();
 	code = command("RETR", remote);
@@ -932,9 +956,12 @@ static void download(const char* remote)
 	totalBytes += got;
 	doneCount++;
 	progress(got, 0);
-	out(", ");
-	outU(t0 ? got * hz / t0 : got * hz);
-	outLn(" bytes/s");
+	if (verbose) {
+		out(", ");
+		outU(t0 ? got * hz / t0 : got * hz);
+		out(" bytes/s");
+	}
+	outLn("");
 }
 
 // ----------------------------------------------------------
@@ -1444,6 +1471,13 @@ static void reportSaved(void)
 	}
 }
 
+// The rest of the header: only with /V and /? (a normal run stays short)
+static void credits(void)
+{
+	outLn("v" VERSION "." BUILD " - (c) 2026 by DamnedAngel");
+	outLn("Made with Anthropic Claude");
+}
+
 static void usage(void)
 {
 	outLn("Usage: XFTP [KEY=value ...] [mask ...]");
@@ -1546,7 +1580,7 @@ unsigned char main(char** argv, int argc)
 	int i;
 
 	memset(&zeroFirst, 0, &zeroLast - &zeroFirst);
-	outLn("XFTP " VERSION "." BUILD " - FTP download for MSX");
+	outLn("XFTP - One-word folder filler");
 
 	r.Bytes.B = 0;
 	dos(DOS_DOSVER);
@@ -1574,8 +1608,12 @@ unsigned char main(char** argv, int argc)
 	for (i = 0; i < argc; i++) {
 		p = argv[i];
 		if (p[0] == '/' && (p[1] == '?' || upper(p[1]) == 'H')) {
+			credits();
 			usage();
 			return EX_OK;
+		}
+		if (p[0] == '/' && upper(p[1]) == 'V' && !p[2]) {
+			verbose = 1;
 		}
 		if (keyIs(p, 4, "CFG=")) {
 			cfg = p + 4;
@@ -1583,6 +1621,9 @@ unsigned char main(char** argv, int argc)
 		if (p[0] == '/' && upper(p[1]) == 'W' && !p[2]) {
 			writeCfg = 1;
 		}
+	}
+	if (verbose) {
+		credits();
 	}
 	set.port = 21;
 	findHere();
@@ -1647,7 +1688,8 @@ unsigned char main(char** argv, int argc)
 
 	out("Connecting to ");
 	out(set.host);
-	outLn("...");
+	out("...");
+	openLine = 1;								// "connected!" goes on this line (/V: below it)
 	netStart();
 	ctl = tcpOpen(set.port);
 	ctlOpen = 1;
@@ -1658,6 +1700,7 @@ unsigned char main(char** argv, int argc)
 	if (code != 220) {
 		failReply(EX_CONNECT, "the server does not accept us.");
 	}
+	outLn(openLine ? " connected!" : "Connected!");
 
 	code = command("USER", set.user[0] ? set.user : "anonymous");
 	if (code == 331) {						// anonymous: a password all the same
@@ -1685,8 +1728,10 @@ unsigned char main(char** argv, int argc)
 		out(set.masks);
 		outLn(".");
 	} else {
-		outU(nameCount);
-		outLn(nameCount == 1 ? " file to get." : " files to get.");
+		if (verbose) {
+			outU(nameCount);
+			outLn(nameCount == 1 ? " file to get." : " files to get.");
+		}
 		for (i = 0, p = names; i < (int)nameCount; i++, p += strlen(p) + 1) {
 			download(p);
 		}
@@ -1698,14 +1743,20 @@ unsigned char main(char** argv, int argc)
 	unapi(TCPIP_TCP_CLOSE);
 
 	if (nameCount) {
-		outU(doneCount);
-		out(" of ");
+		if (doneCount != nameCount) {
+			outU(doneCount);
+			out(" of ");
+		}
 		outU(nameCount);
-		out(" files, ");
-		outU(totalBytes);
-		out(" bytes, ");
-		outU(totalTicks ? totalBytes * hz / totalTicks : 0);
-		outLn(" bytes/s.");
+		out(nameCount == 1 ? " file transferred (" : " files transferred (");
+		outU((totalBytes + 1023) / 1024);
+		out(" KB");
+		if (verbose) {
+			out(", ");
+			outU(totalTicks ? totalBytes * hz / totalTicks : 0);
+			out(" bytes/s");
+		}
+		outLn(").");
 	}
 	reportSaved();
 	return failCount ? EX_FILES : EX_OK;

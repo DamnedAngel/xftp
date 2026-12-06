@@ -1,7 +1,12 @@
-# XFTP - FTP download for MSX
+# XFTP - One-word folder filler
 
 XFTP downloads files from an FTP server to an MSX. It logs in, goes to a remote directory and gets every
 file that matches one or more masks (`*.ROM,*.DSK`), in binary mode, into the current directory.
+
+It was made to deploy whole directories to the MSX with a single command: once a folder is configured, typing
+`XFTP` in it brings over everything that matches its masks. That makes it especially useful for directories
+that change all the time, such as a project under development, a game library or a music collection: update
+the files on the PC's FTP server, then type `XFTP` on the MSX.
 
 * Command line program for **MSX-DOS 2** or **Nextor**.
 * Works with any **TCP/IP UNAPI** network adapter: GR8NET, Obsonet, SM-X / MSXPICO Wi-Fi (ESP8266), ...
@@ -14,13 +19,12 @@ file that matches one or more masks (`*.ROM,*.DSK`), in binary mode, into the cu
 
 ```
 A:\GAMES\ROM>XFTP
-XFTP 1.0.0.2 - FTP download for MSX
-Connecting to 192.168.0.15...
-3 files to get.
-ALESTE.ROM  131072 bytes, 21845 bytes/s
-KNIGHTMA.ROM  32768 bytes, 18204 bytes/s
-NEMESIS2.ROM  131072 bytes, 22310 bytes/s
-3 of 3 files, 294912 bytes, 21480 bytes/s.
+XFTP - One-word folder filler
+Connecting to 192.168.0.15... connected!
+ALESTE.ROM     131072 bytes
+KNIGHTMA.ROM   32768 bytes
+NEMESIS2.ROM   131072 bytes
+3 files transferred (288 KB).
 ```
 
 ## Installing
@@ -45,22 +49,54 @@ XFTP [KEY=value ...] [mask ...] [/W] [/V] [/?]
 | `MASK=` | file masks, `*` and `?`, comma separated: `*.ROM,*.DSK` | none: required |
 | `CFG=` | settings file to use instead of `XFTP.CFG` | |
 | `/W` | saves the settings as the current folder's line of `XFTP.CFG` | |
-| `/V` | shows the FTP dialogue (the password as `****`) | |
+| `/V` | shows the FTP dialogue (the password as `****`), the speeds and the version | |
 | `/?` | short help | |
 
 A word without `=` is a mask: `XFTP *.ROM *.DSK` is the same as `XFTP MASK=*.ROM,*.DSK`. Case does not
 matter in masks; `*.*` also takes names without a dot. Masks given on the command line replace the ones of
 the settings file.
 
-### Quick start
+### Quick start without a configuration
+
+Everything on the command line, nothing saved: good for a one-off download.
 
 ```
 A:\>CD \GAMES\ROM
-A:\GAMES\ROM>XFTP HOST=192.168.0.15 USER=msx PASS=secret DIR=/MSX/GAMES *.ROM /W
+A:\GAMES\ROM>XFTP HOST=192.168.0.15 USER=msx PASS=secret DIR=/MSX/GAMES *.ROM
 ```
 
-This downloads the ROMs and saves the settings as the line of `A:\GAMES\ROM` in `XFTP.CFG`. From then on,
-`XFTP` alone in that folder does the same.
+The ROMs of `/MSX/GAMES` land in `A:\GAMES\ROM`. Leave out `USER` and `PASS` for an anonymous server.
+
+### Quick start with a configuration
+
+**1. Configure the folder once**, with the same command plus `/W`:
+
+```
+A:\GAMES\ROM>XFTP HOST=192.168.0.15 USER=msx PASS=secret DIR=/MSX/GAMES *.ROM /W
+XFTP - One-word folder filler
+Connecting to 192.168.0.15... connected!
+ALESTE.ROM     131072 bytes
+KNIGHTMA.ROM   32768 bytes
+2 files transferred (160 KB).
+Saved in A:\UTILS\XFTP.CFG:
+  A:\GAMES\ROM | HOST=192.168.0.15 | USER=msx | PASS=**** | DIR=/MSX/GAMES | MASK=*.ROM
+```
+
+This downloads the ROMs and saves the settings as the line of `A:\GAMES\ROM` in `XFTP.CFG`, next to
+`XFTP.COM`. (Put the server and the login on the `*` line instead, and every folder shares them: see
+below.)
+
+**2. From then on, just type `XFTP`** in that folder, whenever the files on the server change:
+
+```
+A:\GAMES\ROM>XFTP
+XFTP - One-word folder filler
+Connecting to 192.168.0.15... connected!
+ALESTE.ROM     131072 bytes
+KNIGHTMA.ROM   32768 bytes
+NEMESIS2.ROM   131072 bytes
+3 files transferred (288 KB).
+```
 
 ### XFTP.CFG
 
