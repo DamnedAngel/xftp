@@ -1,0 +1,13 @@
+# build output (XFTP.COM is attached to the GitHub releases)
+xftp/Debug/
+xftp/Release/
+.vs/
+*.user
+
+# test runs (openMSX disk images, screens, logs)
+.emu/
+__pycache__/
+*.pyc
+
+# old settings file format (before XFTP.CFG)
+xftp/FTP.CFG
