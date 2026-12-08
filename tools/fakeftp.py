@@ -5,7 +5,7 @@
 Its quirks are on purpose: a multi-line greeting and login reply, a PASV reply with a private address
 that is not this PC (XFTP must use the control connection's address), NLST lines with the directory in
 front ("pub/GAME.ROM") when name_prefix is on, and the size in the 150 reply when announce is on.
-SIZE is answered when size_cmd is on. hold_data: after a transfer the data connection stays open (the
+SIZE is answered when size_cmd is on (else 500), MLST when mlst is on. hold_data: after a transfer the data connection stays open (the
 226 is sent anyway), as XFTP sees it when the network adapter never reports the close.
 Every command is logged.
 """
@@ -17,10 +17,10 @@ import threading
 
 class FakeFtp:
     def __init__(self, root, port=2121, user="msx", password="Secret1", log=print,
-                 name_prefix=False, announce=True, pasv_ip="10,9,8,7", size_cmd=True, hold_data=False):
+                 name_prefix=False, announce=True, pasv_ip="10,9,8,7", size_cmd=True, hold_data=False, mlst=False):
         self.root, self.port, self.user, self.password, self.log = root, port, user, password, log
         self.name_prefix, self.announce, self.pasv_ip = name_prefix, announce, pasv_ip
-        self.size_cmd, self.hold_data = size_cmd, hold_data
+        self.size_cmd, self.hold_data, self.mlst = size_cmd, hold_data, mlst
         self.commands = []
         self.sent = {}                  # file name -> bytes sent
         self._stop = threading.Event()
@@ -105,7 +105,19 @@ class FakeFtp:
                     say("250 OK.")
                 else:
                     say("550 %s: no such directory." % arg)
-            elif verb == "SIZE" and self.size_cmd:
+            elif verb == "SIZE" and not self.size_cmd:
+                say("500 Can't recognize this command.")      # as FtpServer by Taoyou
+            elif verb == "MLST" and self.mlst:              # the reply layout of FtpServer by Taoyou
+                path = os.path.join(self.root, os.path.normpath(os.path.join(cwd, arg)).lstrip("\\/"))
+                if os.path.exists(path):
+                    say("250-Listing item")
+                    say(" Size=%d;Type=%s;Perm=adfrw;Modify=20260923135430.677; %s"
+                        % (os.path.getsize(path) if os.path.isfile(path) else 0,
+                           "file" if os.path.isfile(path) else "dir", arg))
+                    say("250 End")
+                else:
+                    say("550 File access denied: Path '%s' does not exist" % arg)
+            elif verb == "SIZE":
                 path = os.path.join(self.root, os.path.normpath(os.path.join(cwd, arg)).lstrip("\\/"))
                 if os.path.isfile(path):
                     say("213 %d" % os.path.getsize(path))

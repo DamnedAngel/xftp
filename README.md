@@ -1,7 +1,7 @@
 # XFTP - One-word folder filler
 
 XFTP downloads files from an FTP server to an MSX. It logs in, goes to a remote directory and gets every
-file that matches one or more masks (`*.ROM,*.DSK`), in binary mode, into the current directory.
+file (or those that match one or more masks, `*.ROM,*.DSK`), in binary mode, into the current directory.
 
 It was made to deploy whole directories to the MSX with a single command: once a folder is configured, typing
 `XFTP` in it brings over everything that matches its masks. That makes it especially useful for directories
@@ -36,7 +36,7 @@ the ESP adapters: the Wi-Fi set up in its own tool).
 ## Manual
 
 ```
-XFTP [KEY=value ...] [mask ...] [/W] [/V] [/?]
+XFTP [KEY=value ...] [mask ...] [/W | /W*] [/S | /S*] [/P] [/V] [/?]
 ```
 
 | Setting | Meaning | Default |
@@ -46,14 +46,19 @@ XFTP [KEY=value ...] [mask ...] [/W] [/V] [/?]
 | `USER=` | user name | `anonymous` |
 | `PASS=` | password | `xftp@msx` for anonymous |
 | `DIR=` | remote directory | the login directory |
-| `MASK=` | file masks, `*` and `?`, comma separated: `*.ROM,*.DSK` | none: required |
+| `MASK=` | file masks, `*` and `?`, comma separated: `*.ROM,*.DSK` | `*.*`: every file |
+| `-KEY` | puts a setting back to its default: `-USER`, `-DIR`, `-MASK`... (see `/W`) | |
 | `CFG=` | settings file to use instead of `XFTP.CFG` | |
-| `/W` | saves the settings as the current folder's line of `XFTP.CFG` | |
+| `/W` | checks the settings and saves them as the current folder's line of `XFTP.CFG` (no download) | |
+| `/W*` | the same, as the defaults: the `*` line | |
+| `/S` | shows the settings of the current folder and where they come from; no connection | |
+| `/S*` | the same for the `*` line | |
+| `/P` | preview: lists what XFTP would get, with sizes and the free room; nothing transferred | |
 | `/V` | shows the FTP dialogue (the password as `****`), the speeds and the version | |
 | `/?` | short help | |
 
-A word without `=` is a mask: `XFTP *.ROM *.DSK` is the same as `XFTP MASK=*.ROM,*.DSK`. Case does not
-matter in masks; `*.*` also takes names without a dot. Masks given on the command line replace the ones of
+A word without `=` is a mask (except `-KEY`): `XFTP *.ROM *.DSK` is the same as `XFTP MASK=*.ROM,*.DSK`. Case does not
+matter in masks; `*.*` also takes names without a dot. Subdirectories of the remote directory are skipped. Masks given on the command line replace the ones of
 the settings file.
 
 ### Quick start without a configuration
@@ -75,16 +80,21 @@ The ROMs of `/MSX/GAMES` land in `A:\GAMES\ROM`. Leave out `USER` and `PASS` for
 A:\GAMES\ROM>XFTP HOST=192.168.0.15 USER=msx PASS=secret DIR=/MSX/GAMES *.ROM /W
 XFTP - One-word folder filler
 Connecting to 192.168.0.15... connected!
-ALESTE.ROM     131072 bytes
-KNIGHTMA.ROM   32768 bytes
-2 files transferred (160 KB).
 Saved in A:\UTILS\XFTP.CFG:
   A:\GAMES\ROM | HOST=192.168.0.15 | USER=msx | PASS=**** | DIR=/MSX/GAMES | MASK=*.ROM
 ```
 
-This downloads the ROMs and saves the settings as the line of `A:\GAMES\ROM` in `XFTP.CFG`, next to
-`XFTP.COM`. (Put the server and the login on the `*` line instead, and every folder shares them: see
-below.)
+XFTP logs in and goes to the remote directory to check the settings, then saves them as the line of
+`A:\GAMES\ROM` in `XFTP.CFG`, next to `XFTP.COM`. Nothing is downloaded yet.
+
+If several folders use the same server, save the server and the login once as the defaults with `/W*`. Then
+each folder's line only needs what is its own:
+
+```
+A:\>XFTP HOST=192.168.0.15 USER=msx PASS=secret /W*
+A:\>CD \GAMES\ROM
+A:\GAMES\ROM>XFTP DIR=/MSX/GAMES *.ROM /W
+```
 
 **2. From then on, just type `XFTP`** in that folder, whenever the files on the server change:
 
@@ -121,32 +131,97 @@ A:\GAMES\DSK  | DIR=/MSX/GAMES    | MASK=*.DSK
 * **A folder without a line**: if the defaults and the command line are enough, XFTP shows the settings it
   would use and asks `Go on (Y/N)?` (N or ESC: exit code 8). It does not ask when no value comes from `*`.
 
-### /W: saving a folder's settings
+### /W and /W*: saving settings
 
-`/W` runs with the given settings and, once the login and the change to the remote directory have worked,
-writes the line of the current folder:
+`/W` checks the settings against the server (connection, login and, with `DIR`, the change to the remote
+directory) and, if they work, writes the line of the current folder. It downloads nothing: type `XFTP`
+afterwards to fill the folder.
 
-* only the settings that differ from the `*` defaults are written;
-* a setting left out keeps its current value (the folder's old line, else `*`): `XFTP *.MX1 /W` changes only
-  the masks;
-* the folder's old line is replaced where it was; the rest of the file (other lines, comments) stays as it is;
-* at the end XFTP shows the line it saved, with the password as `****`.
+* If the check fails (server not reachable, login refused, directory not found, no `HOST` at all), XFTP
+  shows the error and asks `Save the settings anyway (Y/N)?`: for a server that is off at the moment.
+  The exit code is the error's in both cases. ESC and CTRL+STOP cancel without saving.
+* Only the settings that differ from the `*` defaults are written. No mask is needed: the folder takes
+  the masks of `*`, or else every file.
+* A setting left out keeps its current value (the folder's old line, else `*`): `XFTP *.MX1 /W` changes only
+  the masks.
+* `-KEY` takes a setting out of the line, so the folder goes back to the value of `*`:
+  `XFTP -USER -PASS /W` makes the folder use the login of the `*` line. An empty value (`DIR=`, `PASS=`) is
+  not the same: it is saved, and overrides `*` (`DIR=` is the login directory even if `*` has a `DIR`).
+* The folder's old line is replaced where it was; the rest of the file (other lines, comments) stays as it is.
+* At the end XFTP shows the line it saved, with the password as `****`.
+
+`/W*` does the same for the `*` line, whatever the current folder: the settings given on the command line,
+plus the ones the `*` lines already had (`XFTP PASS=newpass /W*` changes only the password). Several `*`
+lines become one. Here `-KEY` goes back to XFTP's own default (`-USER -PASS /W*`: anonymous).
 
 The file is written as `XFTP.$$$` and then renamed, so a failure leaves the old one untouched.
+
+### /S: showing the settings
+
+`/S` shows the settings XFTP would use in the current folder and the line they come from, without
+connecting. Settings and masks on the same command line are applied too, so `XFTP DIR=/X *.DSK /S` shows the
+result of a change before `/W` saves it. `/S*` shows the `*` line.
+
+```
+A:\GAMES\ROM>XFTP *.DSK /S
+XFTP - One-word folder filler
+A:\UTILS\XFTP.CFG, line A:\GAMES\ROM + command line:
+  * HOST=192.168.0.15
+  - PORT=21
+  * USER=msx
+  * PASS=****
+  F DIR=/MSX/GAMES
+  C MASK=*.DSK
+F folder  * defaults  - XFTP  C command
+```
+
+Every setting is marked with where its value comes from: **F** the folder's own line, **\*** the `*` line,
+**-** XFTP's built-in default, **C** the command line. `-KEY` gives the value of the level above, so it
+shows as `*` or `-`. The `Go on (Y/N)?` question shows the settings the same way.
+
+### /P: preview
+
+`/P` connects and lists the files a run would get, then quits without transferring anything:
+
+```
+A:\GAMES\ROM>XFTP /P
+XFTP - One-word folder filler
+Connecting to 192.168.0.15... connected!
+ALESTE.ROM     131072 bytes   replace
+KNIGHTMA.ROM   32768 bytes    same size
+NEMESIS2.ROM   131072 bytes   new
+3 files to get (288 KB), 1450 KB free.
+```
+
+* The names are the local 8.3 ones. **8.3 clash**: an earlier remote name gives the same local name, so
+  this file would overwrite that one.
+* **new**: not in the folder yet; **replace**: there, with another size (or the size is unknown); **same
+  size**: there, with the same size (the contents are not compared).
+* The size comes from `SIZE`, or `MLST` on a server without `SIZE`; a server with neither gives `?` and the
+  total says "at least".
+* A warning if the files do not fit in the free room of the drive (the files they replace count as freed).
+
+`/P` goes with the others: `/S /P` shows the settings, then the preview; `/W /P` saves, then previews.
 
 ### What happens on the wire
 
 `USER` / `PASS`, `TYPE I` (binary), `CWD`, then `PASV` + `NLST` for the list of names, and `SIZE` + `PASV` +
 `RETR` for every name that matches, then `QUIT`.
 
+* **Sizes**: `SIZE`, and on a server that does not know it (`500`/`502`, e.g. FtpServer by Taoyou) `MLST`
+  (RFC 3659), whose reply has a `Size=` fact. A command the server does not know is not sent again.
+
 * **Passive mode only.** The data connection goes to the address of the control connection, not to the one in
   the `227` reply: a server behind NAT often announces its private address.
-* **End of a file**: when the size is known (`SIZE`, or `(n bytes)` in the 150 reply) XFTP stops as soon as it
+* **End of a file**: when the size is known (`SIZE`, `MLST`, or `(n bytes)` in the 150 reply) XFTP stops as soon as it
   has it all. Otherwise at the close of the data connection, or, if the network adapter does not report the
   close (some ESP adapters are late or never do), 5 s after the last data once the server's final reply is in.
 * **Local names are 8.3**: upper case, the name cut at 8 characters and the extension at 3 (after the last
   dot); characters MSX-DOS refuses become `_` (`Long Name File.rom` -> `LONG_NAM.ROM`). Two remote names that
   give the same local name: the second one overwrites the first. An existing file is overwritten.
+* **Subdirectories are skipped** (only the files of `DIR` are downloaded, nothing below it): a name is a
+  directory when `MLST` says `Type=dir`, or, on a server without `MLST`, when `SIZE` answers `550`. With
+  `/V` XFTP says which names it skipped.
 * **Nothing half-written stays**: a transfer that fails, is cancelled or is shorter than its size is deleted.
   The other files go on; the exit code tells.
 * **ESC** cancels (at the next pause or after the current 16 KB block); **CTRL+STOP** / **CTRL+C** too
@@ -167,7 +242,7 @@ The file is written as `XFTP.$$$` and then renamed, so a failure leaves the old 
 | 5 | remote directory not found |
 | 6 | some files were not downloaded |
 | 7 | disk error (full?) |
-| 8 | cancelled (ESC, CTRL+STOP, or N at the question) |
+| 8 | cancelled (ESC, CTRL+STOP, or N at `Go on (Y/N)?`) |
 
 ## Building
 
@@ -181,7 +256,7 @@ cd xftp
 python Make\make.py Release all          (or Debug)  ->  Release\bin\XFTP.COM
 ```
 
-The version is `1.0.0.<build>`: every build adds 1 to the number in `xftp/xftpbuild.h` (`tools/buildnum.py`,
+The version is `1.0.1.<build>`: every build adds 1 to the number in `xftp/xftpbuild.h` (`tools/buildnum.py`,
 run before compiling). The file is kept in git, so the number goes on growing wherever it is built.
 
 ### Memory
@@ -204,15 +279,18 @@ python tools\runxftp.py [scenario ...]          (default: all)
 `tools/runxftp.py` boots openMSX (Panasonic FS-A1WX + SM-X Wi-Fi, an emulated ESP using the PC's network)
 from an MSX-DOS 2 disk image, runs XFTP against `tools/fakeftp.py` and compares every downloaded file with
 the original. The fake server has a multi-line greeting, a private address in the PASV reply, names with the
-directory in front, and optionally no `SIZE`, no size in the 150 reply, or a data connection that never
+directory in front, and optionally no `SIZE` (with or without `MLST`), no size in the 150 reply, or a data connection that never
 closes. It needs the openMSX helpers `runprint.py` and `fat16img.py` and the disk image of the sibling
 project `msxprint` (`..\msxprint\tools`).
 
 Scenarios: settings from `XFTP.CFG` (folder line, folder without drive, defaults with the Y/N question in
-both answers, `/W`, run from a subfolder) and from the command line, masks, bad password, missing
-directory, no match, no server, data connection that never closes (with and without the size), ESC and
-CTRL+STOP in the middle of a file, and `real`: an FTP server on the PC (port 21, anonymous), with the files
-in `.emu/realftp` under its root.
+both answers, `/W` with good settings and with a bad password in both answers, `/W` with `-USER -PASS`, `/W*`, run from a
+subfolder), `/S` and `/S*`, the `/P` preview with files already in the folder and from the command line, masks, bad password, missing
+directory, no match, no server, data connection that never closes (with the size from `SIZE`, from `MLST`, and without it), `/P` with the
+sizes from `MLST`, no mask (every file, the subdirectory skipped through `SIZE` and through `MLST`), ESC and
+CTRL+STOP in the middle of a file, and `real` / `realpreview` / `realall`: a download, a `/P` and a download
+without a mask from an FTP server on the PC (port 21, anonymous), with the files in `.emu/realftp` under its
+root.
 
 ## License
 

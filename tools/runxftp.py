@@ -51,6 +51,19 @@ CFG_WRITE = ("* | HOST=%(ip)s | PORT=2121 | USER=msx | PASS=Secret1\r\nA:\\ | DI
 CFG_WRITTEN = ("* | HOST=%(ip)s | PORT=2121 | USER=msx | PASS=Secret1\r\nA:\\ | DIR=pub | MASK=*.ROM\r\n"
                "; a comment that stays\r\nC:\\X | DIR=keep")      # the last line stays as it was
 
+# /W after N: the file as it was; after Y: saved with the password that failed
+CFG_WRITTEN_PASS = ("* | HOST=%(ip)s | PORT=2121 | USER=msx | PASS=Secret1\r\nA:\\ | PASS=wrong | DIR=pub | MASK=*.ROM\r\n"
+                    "; a comment that stays\r\nC:\\X | DIR=keep")
+# /W*: two "*" lines (the second one dropped), a folder line that stays
+CFG_STAR = "* | HOST=%(ip)s\r\nA:\\ | DIR=pub | MASK=*.ROM\r\n* | PORT=2121\r\n"
+CFG_STAR_WRITTEN = "* | HOST=%(ip)s | PORT=2121 | USER=msx | PASS=Secret1\r\nA:\\ | DIR=pub | MASK=*.ROM\r\n"
+
+# a folder line with its own login, then -USER -PASS /W
+CFG_UNSET = "* | HOST=%(ip)s | PORT=2121 | USER=msx | PASS=Secret1\r\nA:\\ | USER=bob | PASS=bad | DIR=pub | MASK=*.ROM\r\n"
+CFG_UNSET_WRITTEN = "* | HOST=%(ip)s | PORT=2121 | USER=msx | PASS=Secret1\r\nA:\\ | DIR=pub | MASK=*.ROM\r\n"
+# no MASK anywhere: *.*, every file of pub (its subdirectory "games" is skipped)
+CFG_ALL = "* | HOST=%(ip)s | PORT=2121 | USER=msx | PASS=Secret1\r\nA:\\ | DIR=pub\r\n"
+
 SCENARIOS = {
     # cfg (or None), command line, wanted remote files, exit code, text on the screen, server options
     "cfg": (CFG, "*.ROM,*.BIN", ["GAME.ROM", "small.rom", "empty.rom", "big.bin", "Long Name File.rom", "crlf.bin"],
@@ -62,11 +75,47 @@ SCENARIOS = {
     "defaults": (CFG_DEFAULTS, "", ["GAME.ROM", "small.rom", "empty.rom", "Long Name File.rom"], 0, "Go on (Y/N)? Y",
                  {"answer": "y"}),
     "defaultsno": (CFG_DEFAULTS, "", [], 8, "Go on (Y/N)? N", {"answer": "n"}),
-    "write": (CFG_WRITE, "DIR=pub *.ROM /W", ["GAME.ROM", "small.rom", "empty.rom", "Long Name File.rom"], 0,
-              "| DIR=pub | MASK=*.ROM", {"cfg_after": CFG_WRITTEN}),   # the screen shows \ as a yen sign
+    # /W: checks the settings (login, CWD) and saves them; no download
+    "write": (CFG_WRITE, "DIR=pub *.ROM /W", [], 0, "| DIR=pub | MASK=*.ROM",
+              {"cfg_after": CFG_WRITTEN}),   # the screen shows \ as a yen sign
+    # /W with settings that fail: saved only after Y
+    "writefail": (CFG_WRITE, "DIR=pub *.ROM PASS=wrong /W", [], 4, "Save the settings anyway (Y/N)? Y",
+                  {"cfg_after": CFG_WRITTEN_PASS, "answer": "y"}),
+    "writefailno": (CFG_WRITE, "DIR=pub *.ROM PASS=wrong /W", [], 4, "Save the settings anyway (Y/N)? N",
+                    {"cfg_after": CFG_WRITE, "answer": "n"}),
+    # -USER -PASS /W: the folder's own login goes, the "*" one is used (and checked)
+    "writeunset": (CFG_UNSET, "-USER -PASS /W", [], 0, "| DIR=pub | MASK=*.ROM",
+                   {"cfg_after": CFG_UNSET_WRITTEN}),
+    # /W*: the "*" lines become one, with the old values and the new ones; the folder lines stay
+    "writestar": (CFG_STAR, "USER=msx PASS=Secret1 /W*", [], 0, "* | HOST=",
+                  {"cfg_after": CFG_STAR_WRITTEN}),
     # run from A:\SUB: XFTP.CFG is found through PROGRAM (in A:\), the folder line is A:\SUB; the files go to
     # A:\SUB (not checked: the image reader only sees the root), A:\ gets nothing
     "subdir": (CFG + "A:\\SUB\\ | DIR=pub | MASK=small.rom\r\n", "", [], 0, "1 file transferred (", {"cwd": "SUB"}),
+    # /S: the settings and where they come from; nothing on the network
+    # every setting with its source: F folder, * defaults, - XFTP, C command line
+    "show": (CFG, "/S", [], 0, ["line A:", "* HOST=", "* PORT=2121", "* PASS=****", "F DIR=pub", "F MASK=*.ROM"], {}),
+    "showstar": (CFG, "/S* USER=anna", [], 0, ["line * + command line", "C USER=anna", "* PASS=****",
+                                                "- DIR=(login directory)", "- MASK=*.*"], {}),
+    # -USER: back to the "*" value; a mask of the command line; the folder's own password
+    "showunset": (CFG_UNSET, "-USER *.DSK /S", [], 0, ["* USER=msx", "F PASS=****", "F DIR=pub", "C MASK=*.DSK"], {}),
+    # /P: sizes, new / same size / replace, the total; nothing transferred (GAME.ROM already there, the same;
+    # SMALL.ROM there, different)
+    "preview": (CFG, "/P", ["GAME.ROM"], 0, ["same size", "replace", "new", "4 files to get (", "KB free."],
+                {"local": {"GAME.ROM": FILES["GAME.ROM"], "SMALL.ROM": b"old!"}}),
+    # a server without SIZE (500) and no size in the 150, but MLST (FtpServer by Taoyou): sizes from MLST,
+    # SIZE only once; the downloads end on the size although the data connection stays open
+    "mlstpreview": (CFG, "/P", [], 0, ["GAME.ROM       40000 bytes", "4 files to get (42 KB)"],
+                    {"size_cmd": False, "mlst": True, "announce": False, "cmd_count": {"SIZE": 1, "MLST": 4}}),
+    "mlst": (CFG, "*.ROM,*.BIN", ["GAME.ROM", "small.rom", "empty.rom", "big.bin", "Long Name File.rom", "crlf.bin"],
+             0, "6 files transferred (", {"size_cmd": False, "mlst": True, "announce": False, "hold_data": True,
+                                          "cmd_count": {"SIZE": 1, "MLST": 6}}),
+    # default mask *.*: all the files, the subdirectory skipped without an error: known by the 550 to SIZE
+    # (no MLST), or by Type=dir (MLST, no SIZE)
+    "allmask": (CFG_ALL, "", list(FILES), 0, "7 files transferred (", {"cmd_count": {"RETR": 7}}),
+    "allmlst": (CFG_ALL, "", list(FILES), 0, "7 files transferred (",
+                {"size_cmd": False, "mlst": True, "announce": False, "cmd_count": {"RETR": 7}}),
+    "allpreview": (CFG_ALL, "/P", [], 0, "7 files to get (", {}),
     "badpass": (CFG, "PASS=wrong", [], 4, "login refused", {}),
     "nodir": (CFG, "DIR=nothere", [], 5, "remote directory not found", {}),
     "nomatch": (CFG, "*.XYZ", [], 0, "No files match", {}),
@@ -85,6 +134,13 @@ SCENARIOS = {
     "real": ("*|HOST=%(ip)s\r\nA:\\|DIR=/DEV/projects/xftp/.emu/realftp/pub|MASK=*.ROM,*.BIN\r\n", "",
              ["GAME.ROM", "small.rom", "empty.rom", "big.bin", "Long Name File.rom", "crlf.bin"], 0, "6 files transferred (",
              {"real": True}),
+    # the same server, /P: the sizes (the PC's server may only give them through MLST)
+    "realpreview": ("*|HOST=%(ip)s\r\nA:\\|DIR=/DEV/projects/xftp/.emu/realftp/pub|MASK=*.ROM,*.BIN\r\n", "/P",
+                    [], 0, ["GAME.ROM       40000 bytes", "BIG.BIN        150000 bytes", "6 files to get (194 KB)"],
+                    {"real": True}),
+    # the same server, no mask: *.*, its subdirectory "games" skipped
+    "realall": ("*|HOST=%(ip)s\r\nA:\\|DIR=/DEV/projects/xftp/.emu/realftp/pub\r\n", "", list(FILES), 0,
+                "7 files transferred (", {"real": True}),
 }
 
 # keys pressed once the download shows progress (keyboard matrix: ESC row 7 bit 2, STOP row 7 bit 4, CTRL row 6 bit 1)
@@ -140,6 +196,10 @@ def run(name, ip):
     cfg, cmd, want, want_exit, want_text, opts = SCENARIOS[name]
     opts = dict(opts)
     answer, cfg_after, cwd = opts.pop("answer", None), opts.pop("cfg_after", None), opts.pop("cwd", None)
+    cmd_count = opts.pop("cmd_count", {})     # verb -> how many times the fake server must get it
+    pre = opts.pop("local", {})                 # local name -> content, on the disk before the run
+    if isinstance(want_text, str):
+        want_text = [want_text]
     d = os.path.join(EMU, name)
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(d)
@@ -148,6 +208,8 @@ def run(name, ip):
     im = Fat16Image(img, write=True, part=0)
     try:
         im.put("XFTP.COM", open(COM, "rb").read())
+        for n, b in pre.items():
+            im.put(n, b)
         if cfg:
             im.put("XFTP.CFG", (cfg % {"ip": ip}).encode() + b"\x1a")
         cd = "MD %s\r\nCD %s\r\n" % (cwd, cwd) if cwd else ""        # XFTP run from A:\<cwd>
@@ -190,15 +252,17 @@ def run(name, ip):
                 print("  TIMEOUT")
                 ok = False
     print("\n".join("  | " + l.rstrip() for l in screen.splitlines() if l.strip()))
-    # _TERM calls as "code return-address": XFTP's come from its own code (below 4000h)
+    # _TERM calls as "code return-address": XFTP's come from its own code
     exits = [l.split() for l in open(os.path.join(d, "exits.txt"))] if os.path.exists(os.path.join(d, "exits.txt")) else []
-    mine = [int(c) for c, ret in exits if 0x100 <= int(ret) < 0x4000]
+    top = 0x100 + os.path.getsize(COM)          # XFTP.COM ends here (its variables are inside)
+    mine = [int(c) for c, ret in exits if 0x100 <= int(ret) < top]
     code = mine[0] if mine else None
     print("  exit code %s (want %s)" % (code, want_exit))
     ok = ok and (want_exit is None or code == want_exit)
-    if want_text.lower() not in screen.lower():
-        print("  MISSING on screen: %r" % want_text)
-        ok = False
+    for t in want_text:
+        if t.lower() not in screen.lower():
+            print("  MISSING on screen: %r" % t)
+            ok = False
     im = Fat16Image(img, write=False, part=0)
     try:
         for remote, local in LOCAL.items():
@@ -210,6 +274,10 @@ def run(name, ip):
                 good = got == FILES[remote]
                 print("  %-12s %s" % (local, "ok (%d bytes)" % len(got) if good else
                                       "MISSING" if got is None else "DIFFERENT (%d bytes, want %d)" % (len(got), len(FILES[remote]))))
+                ok = ok and good
+            elif local in pre:                  # there before, not downloaded: as it was
+                good = got == pre[local]
+                print("  %-12s %s" % (local, "unchanged" if good else "CHANGED"))
                 ok = ok and good
             elif got is not None:
                 print("  %-12s should not be there" % local)
@@ -226,6 +294,11 @@ def run(name, ip):
         im.close()
     open(os.path.join(d, "server.log"), "w").write("\n".join(log))
     print("  server: %s" % (" | ".join(srv.commands) if srv else "(the PC's FTP server)"))
+    for verb, n in cmd_count.items():
+        got = sum(1 for c in srv.commands if c.split()[0] == verb)
+        if got != n:
+            print("  %s sent %d times, want %d" % (verb, got, n))
+            ok = False
     print("%s: %s" % (name, "PASS" if ok else "FAIL"))
     return ok
 
