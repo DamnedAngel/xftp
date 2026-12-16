@@ -19,7 +19,7 @@
 #include "asm.h"
 #include "xftpbuild.h"				// BUILD: tools/buildnum.py, +1 every build
 
-#define VERSION			"1.0.1"
+#define VERSION			"1.1.0"
 
 // ----------------------------------------------------------
 //	Exit codes (below 40h: MSX-DOS 2 prints its own message for higher ones)
@@ -1799,6 +1799,7 @@ static void credits(void)
 {
 	outLn("v" VERSION "." BUILD " - (c) 2026 by DamnedAngel");
 	outLn("Made with Anthropic Claude");
+	outLn("Back: PayPal/Pix danilo@angelo.eng.br");
 }
 
 static void usage(void)
@@ -1811,16 +1812,15 @@ static void usage(void)
 	outLn("              separated: *.ROM,*.DSK)");
 	outLn(" -KEY         KEY back to the default");
 	outLn(" CFG=file     settings file (XFTP.CFG)");
-	outLn(" /W           save them for this folder,");
+	outLn(" /W           save them for this folder");
 	outLn(" /W*          or as the defaults (*):");
 	outLn("              check them, no download");
 	outLn(" /S, /S*      show them, no connection");
 	outLn(" /P           preview: what XFTP would");
 	outLn("              get, nothing transferred");
 	outLn(" /V           show the FTP dialogue");
-	outLn("Gets the matching files of DIR in binary");
-	outLn("mode into the current directory, with");
-	outLn("its line of XFTP.CFG (next to XFTP.COM).");
+	outLn("Gets the matching files of DIR in");
+	outLn("binary mode into the current directory.");
 	outLn("ESC cancels.");
 }
 
@@ -1939,7 +1939,7 @@ unsigned char main(char** argv, int argc)
 	int i;
 
 	memset(&zeroFirst, 0, &zeroLast - &zeroFirst);
-	outLn("XFTP - One-word folder filler");
+	outLn("XFTP v" VERSION " - One-word folder filler");
 
 	r.Bytes.B = 0;
 	dos(DOS_DOSVER);

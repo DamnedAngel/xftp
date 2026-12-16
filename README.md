@@ -66,9 +66,7 @@ its development:
 ## Installing
 
 Download `XFTP.COM` from the [latest release](releases/latest) and copy it to a directory in your
-`PATH` (for example `A:\UTILS`). This manual describes version 1.0.1 and later: the releases before it (1.0.0.x)
-have none of `/W*`, `-KEY`, `/S`, `/S*`, `/P` or the default mask `*.*`, and the file has the same name, so check the
-version with `XFTP /V`. Your network adapter's UNAPI driver must be installed and connected (for
+`PATH` (for example `A:\UTILS`). This manual describes version 1.1.0 and later. Check the version with `XFTP /V`. Your network adapter's UNAPI driver must be installed and connected (for
 the ESP adapters: the Wi-Fi set up in its own tool).
 
 ## Manual
@@ -377,7 +375,7 @@ cd xftp
 python Make\make.py Release all          (or Debug)  ->  Release\bin\XFTP.COM
 ```
 
-The version is `1.0.1.<build>`: every build adds 1 to the number in `xftp/xftpbuild.h` (`tools/buildnum.py`,
+The version is `1.1.0.<build>`: every build adds 1 to the number in `xftp/xftpbuild.h` (`tools/buildnum.py`,
 run before compiling). The file is kept in git, so the number goes on growing wherever it is built.
 
 ### Memory
