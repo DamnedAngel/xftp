@@ -27,10 +27,47 @@ NEMESIS2.ROM   131072 bytes
 3 files transferred (288 KB).
 ```
 
+## Donate
+
+XFTP is free software, and it is made in spare time. If it saves you a trip to the disk drive, you can support
+its development:
+
+| Method | Account |
+|---|---|
+| <img src="docs/img/paypal-logo2014.png" height="32" alt="PayPal"> | danilo@angelo.eng.br |
+| <img src="docs/img/pix-brazil-logo.svg" height="32" alt="Pix"> | danilo@angelo.eng.br |
+
+## Index
+
+- [XFTP - One-word folder filler](#xftp---one-word-folder-filler)
+  - [Donate](#donate)
+  - [Index](#index)
+  - [Installing](#installing)
+  - [Manual](#manual)
+    - [Quick start without a configuration](#quick-start-without-a-configuration)
+    - [Quick start with a configuration](#quick-start-with-a-configuration)
+    - [XFTP.CFG](#xftpcfg)
+    - [/W and /W\*: saving settings](#w-and-w-saving-settings)
+    - [/S: showing the settings](#s-showing-the-settings)
+    - [/P: preview](#p-preview)
+    - [Your own FTP repository](#your-own-ftp-repository)
+      - [Why have one](#why-have-one)
+      - [How to create one](#how-to-create-one)
+      - [How to organize it](#how-to-organize-it)
+      - [Day to day](#day-to-day)
+    - [What happens on the wire](#what-happens-on-the-wire)
+    - [Exit codes](#exit-codes)
+  - [Building](#building)
+    - [Memory](#memory)
+    - [Tests](#tests)
+  - [License](#license)
+
 ## Installing
 
-Download `XFTP.COM` from the [latest release](../../releases/latest) and copy it to a directory in your
-`PATH` (for example `A:\UTILS`). Your network adapter's UNAPI driver must be installed and connected (for
+Download `XFTP.COM` from the [latest release](releases/latest) and copy it to a directory in your
+`PATH` (for example `A:\UTILS`). This manual describes version 1.0.1 and later: the releases before it (1.0.0.x)
+have none of `/W*`, `-KEY`, `/S`, `/S*`, `/P` or the default mask `*.*`, and the file has the same name, so check the
+version with `XFTP /V`. Your network adapter's UNAPI driver must be installed and connected (for
 the ESP adapters: the Wi-Fi set up in its own tool).
 
 ## Manual
@@ -55,7 +92,7 @@ XFTP [KEY=value ...] [mask ...] [/W | /W*] [/S | /S*] [/P] [/V] [/?]
 | `/S*` | the same for the `*` line | |
 | `/P` | preview: lists what XFTP would get, with sizes and the free room; nothing transferred | |
 | `/V` | shows the FTP dialogue (the password as `****`), the speeds and the version | |
-| `/?` | short help | |
+| `/?` or `/H` | short help, with the program's name and version | |
 
 A word without `=` is a mask (except `-KEY`): `XFTP *.ROM *.DSK` is the same as `XFTP MASK=*.ROM,*.DSK`. Case does not
 matter in masks; `*.*` also takes names without a dot. Subdirectories of the remote directory are skipped. Masks given on the command line replace the ones of
@@ -203,6 +240,86 @@ NEMESIS2.ROM   131072 bytes   new
 
 `/P` goes with the others: `/S /P` shows the settings, then the preview; `/W /P` saves, then previews.
 
+### Your own FTP repository
+
+XFTP works with any FTP server, but its main use is a **personal repository**: an FTP server on your own PC
+(or a NAS, or a small Linux box) that holds your MSX software library, so that every MSX on your network can
+fill its folders from it.
+
+#### Why have one
+
+* **One library, every machine.** Your ROMs, disk images, utilities and music live in one place. Any MSX with a
+  TCP/IP UNAPI adapter gets them with `XFTP`, without copying files around on SD cards, USB sticks or floppies.
+* **Keep it current.** Copy a new build of your project to the server and type `XFTP` on the MSX. This is
+  the loop XFTP was made for: edit on the PC, run on the real machine.
+* **Same setup everywhere.** `XFTP.CFG` holds the server and the folders; another MSX with the same
+  folder layout needs only the same `XFTP.CFG` to get the same files.
+* **Your PC is the master copy.** The server is a deployment target: if an MSX disk breaks, its folders come
+  back with one command.
+
+#### How to create one
+
+Any FTP server will do. Some common choices:
+
+* **Windows PC**: FileZilla Server (free). Create a user, share a folder with read-only rights for that user,
+  and set a range of passive ports.
+* **Linux, Raspberry Pi or NAS**: vsftpd or pure-ftpd, or the FTP service of the NAS system (Synology,
+  QNAP, ...). For vsftpd, enable `pasv_enable=YES` and a fixed `pasv_min_port`..`pasv_max_port` range.
+
+Steps, whichever server you use:
+
+1. **Put the server on a fixed address.** Reserve an IP address for the PC or NAS in your router, and use it
+   for `HOST=`. A name works too, if the adapter's DNS server can resolve it.
+2. **Allow passive mode.** XFTP only uses passive connections. Most servers allow them by default; check the
+   port range is open in the PC's firewall.
+3. **Create a dedicated account for the MSX**, with read-only access to the MSX folder and nothing else. Do
+   not use your administrator login. Or allow anonymous access to the same folder, if you are on a private network
+   and do not mind that anyone there can read it.
+4. **Create the directories and copy the files in**, then test from the MSX:
+   `XFTP HOST=192.168.0.15 USER=msx PASS=secret DIR=/MSX/GAMES *.ROM /P` (a preview: nothing is downloaded).
+5. **Save the settings** with `/W` (folder by folder) or `/W*` (the server and login as defaults), as in the
+   quick starts above.
+
+Keep it on your home network. FTP sends the user name and password without encryption, so a server reachable
+from the internet is exposed to anyone who can see the traffic. For access from outside, use a VPN to reach your
+home network rather than opening the FTP port to the world.
+
+#### How to organize it
+
+* **One remote directory per local folder.** Mirror the MSX's own layout, so each folder on the MSX has one line
+  in `XFTP.CFG` pointing to one directory on the server:
+
+  ```
+  /MSX/GAMES/ROM      <-> A:\GAMES\ROM
+  /MSX/GAMES/DSK      <-> A:\GAMES\DSK
+  /MSX/UTIL           <-> A:\UTILS
+  /MSX/MUSIC/MGS      <-> A:\MUSIC
+  ```
+
+* **No subdirectories inside a remote directory.** XFTP downloads only the files directly in `DIR` and skips
+  the subfolders. Put each set of files in its own directory instead of nesting them.
+* **Keep the names 8.3-friendly.** On the MSX a name becomes 8.3 (`LONG_NAM.ROM`): long names are cut, and two
+  names that cut to the same name overwrite each other. Name files `NAME.EXT` yourself, and use `/P` to check: it
+  warns about 8.3 clashes before you download.
+* **Use masks to keep the folders clean.** Put only what the MSX can run in its folder (`MASK=*.ROM` or
+  `*.DSK`), and keep PC-only material (sources, readmes, screenshots) elsewhere on the server or not on it at all.
+* **Put the server and login in the `*` line** and only the folder's own settings in each folder's line. Changing
+  the server then means editing one line.
+* **Versions in separate directories.** Give each release its own directory (`/MSX/MYGAME/1.0`,
+  `/MSX/MYGAME/1.1`) and move the folder to the new one when you are ready:
+  `XFTP DIR=/MSX/MYGAME/1.1 /W`. The old version stays on the server until you delete it, and the MSX
+  can still go back with the same command.
+* **Check before you fetch.** On a slow link or a full disk, `XFTP /P` shows what would change and how much room
+  is needed before anything is written.
+
+#### Day to day
+
+```
+(on the PC)   copy the new build into the server's /MSX/GAMES/ROM directory
+(on the MSX)  A:\GAMES\ROM>XFTP /P        see what changed
+              A:\GAMES\ROM>XFTP           fetch it
+```
+
 ### What happens on the wire
 
 `USER` / `PASS`, `TYPE I` (binary), `CWD`, then `PASV` + `NLST` for the list of names, and `SIZE` + `PASV` +
@@ -224,10 +341,10 @@ NEMESIS2.ROM   131072 bytes   new
   `/V` XFTP says which names it skipped.
 * **Nothing half-written stays**: a transfer that fails, is cancelled or is shorter than its size is deleted.
   The other files go on; the exit code tells.
-* **ESC** cancels (at the next pause or after the current 16 KB block); **CTRL+STOP** / **CTRL+C** too
+* **ESC** cancels (at the next pause, which comes within the current read); **CTRL+STOP** / **CTRL+C** too
   (MSX-DOS's abort: XFTP closes the connections and deletes the partial file).
-* **Timeouts**: 20 s to connect, 60 s without data from the server. The byte count is updated about once a
-  second.
+* **Timeouts**: 20 s to connect (and to resolve a name), 30 s to send a command, 60 s without data from the
+  server. The byte count is updated about once a second.
 * A directory with more than about 4 KB of matching names: XFTP gets those that fit and says so.
 
 ### Exit codes
