@@ -3,7 +3,9 @@ against fakeftp.py, then reads the downloaded files back from the disk image and
 
     python tools/runxftp.py [scenario ...]        (default: all)
 
-Uses the disk image and the openMSX path of msxprint/tools (base10.dsk: bootable MSX-DOS 2).
+Uses the shared disk images in DEV\shared: base10.dsk (bootable MSX-DOS 2, copied once from msxprint)
+and xftp-test.dsk, the one test disk, reset from base10.dsk before every scenario. The openMSX path is
+the one of msxprint/tools.
 Screens and the exit code go to xftp/.emu/<scenario>/.
 """
 import os
@@ -24,7 +26,17 @@ from fakeftp import FakeFtp             # noqa: E402
 
 COM = os.environ.get("XFTP_COM") or os.path.join(ROOT, "xftp", "Debug", "bin", "XFTP.COM")   # XFTP_COM: another build
 EMU = os.path.join(ROOT, ".emu")
+SHARED = os.path.normpath(os.path.join(ROOT, "..", "..", "shared"))   # DEV\shared: disk images for all the tests
+BASE = os.path.join(SHARED, "base10.dsk")                             # bootable MSX-DOS 2, never written to
+WORK = os.path.join(SHARED, "xftp-test.dsk")                          # the one test disk, reset from BASE per run
 PORT = 2121
+
+
+def shared_base():
+    os.makedirs(SHARED, exist_ok=True)
+    if not os.path.exists(BASE):
+        shutil.copyfile(runprint.base_image(), BASE)
+    return BASE
 
 rnd = random.Random(1)
 FILES = {                               # remote pub/ -> content
@@ -101,7 +113,8 @@ SCENARIOS = {
     "showunset": (CFG_UNSET, "-USER *.DSK /S", [], 0, ["* USER=msx", "F PASS=****", "F DIR=pub", "C MASK=*.DSK"], {}),
     # /P: sizes, new / same size / replace, the total; nothing transferred (GAME.ROM already there, the same;
     # SMALL.ROM there, different)
-    "preview": (CFG, "/P", ["GAME.ROM"], 0, ["same size", "replace", "new", "4 files to get (", "KB free."],
+    "preview": (CFG, "/P", ["GAME.ROM"], 0, ["Back: PayPal/Pix danilo@angelo.eng.br", "same size", "replace", "new",
+                                              "4 files to get (", "KB free."],
                 {"local": {"GAME.ROM": FILES["GAME.ROM"], "SMALL.ROM": b"old!"}}),
     # a server without SIZE (500) and no size in the 150, but MLST (FtpServer by Taoyou): sizes from MLST,
     # SIZE only once; the downloads end on the size although the data connection stays open
@@ -120,7 +133,8 @@ SCENARIOS = {
     "nodir": (CFG, "DIR=nothere", [], 5, "remote directory not found", {}),
     "nomatch": (CFG, "*.XYZ", [], 0, "No files match", {}),
     "noserver": (None, "*.ROM", [], 1, "no server", {}),
-    "help": (None, "/?", [], 0, "Made with Anthropic Claude", {}),
+    "help": (None, "/?", [], 0, ["XFTP v1.1.0 - One-word folder filler", "v1.1.0.", "Made with Anthropic Claude",
+                                 "Back: PayPal/Pix danilo@angelo.eng.br", "Usage: XFTP", "ESC cancels."], {}),
     # the adapter never reports the close of the data connection: the end comes from SIZE, or else from
     # the 226 on the control connection after 5 s without data
     "noclose": (CFG, "*.ROM,*.BIN", ["GAME.ROM", "small.rom", "empty.rom", "big.bin", "Long Name File.rom", "crlf.bin"],
@@ -203,8 +217,8 @@ def run(name, ip):
     d = os.path.join(EMU, name)
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(d)
-    img = os.path.join(d, "disk.dsk")
-    shutil.copyfile(runprint.base_image(), img)
+    img = WORK                                  # the shared test disk: reset from the shared base, not a new file
+    shutil.copyfile(shared_base(), img)
     im = Fat16Image(img, write=True, part=0)
     try:
         im.put("XFTP.COM", open(COM, "rb").read())
