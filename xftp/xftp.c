@@ -2047,6 +2047,7 @@ unsigned char main(char** argv, int argc)
 	r.Words.DE = (int)abortHandler;
 	dos(DOS_DEFAB);
 
+	outLn("Back: PayPal/Pix danilo@angelo.eng.br");
 	out("Connecting to ");
 	out(set.host);
 	out("...");

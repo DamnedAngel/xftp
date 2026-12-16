@@ -20,6 +20,7 @@ the files on the PC's FTP server, then type `XFTP` on the MSX.
 ```
 A:\GAMES\ROM>XFTP
 XFTP - One-word folder filler
+Back: PayPal/Pix danilo@angelo.eng.br
 Connecting to 192.168.0.15... connected!
 ALESTE.ROM     131072 bytes
 KNIGHTMA.ROM   32768 bytes
@@ -27,7 +28,7 @@ NEMESIS2.ROM   131072 bytes
 3 files transferred (288 KB).
 ```
 
-## Donate
+## 💵 Support
 
 XFTP is free software, and it is made in spare time. If it saves you a trip to the disk drive, you can support
 its development:
@@ -40,7 +41,7 @@ its development:
 ## Index
 
 - [XFTP - One-word folder filler](#xftp---one-word-folder-filler)
-  - [Donate](#donate)
+  - [💵 Support](#-support)
   - [Index](#index)
   - [Installing](#installing)
   - [Manual](#manual)
@@ -116,6 +117,7 @@ The ROMs of `/MSX/GAMES` land in `A:\GAMES\ROM`. Leave out `USER` and `PASS` for
 ```
 A:\GAMES\ROM>XFTP HOST=192.168.0.15 USER=msx PASS=secret DIR=/MSX/GAMES *.ROM /W
 XFTP - One-word folder filler
+Back: PayPal/Pix danilo@angelo.eng.br
 Connecting to 192.168.0.15... connected!
 Saved in A:\UTILS\XFTP.CFG:
   A:\GAMES\ROM | HOST=192.168.0.15 | USER=msx | PASS=**** | DIR=/MSX/GAMES | MASK=*.ROM
@@ -138,6 +140,7 @@ A:\GAMES\ROM>XFTP DIR=/MSX/GAMES *.ROM /W
 ```
 A:\GAMES\ROM>XFTP
 XFTP - One-word folder filler
+Back: PayPal/Pix danilo@angelo.eng.br
 Connecting to 192.168.0.15... connected!
 ALESTE.ROM     131072 bytes
 KNIGHTMA.ROM   32768 bytes
@@ -223,6 +226,7 @@ shows as `*` or `-`. The `Go on (Y/N)?` question shows the settings the same way
 ```
 A:\GAMES\ROM>XFTP /P
 XFTP - One-word folder filler
+Back: PayPal/Pix danilo@angelo.eng.br
 Connecting to 192.168.0.15... connected!
 ALESTE.ROM     131072 bytes   replace
 KNIGHTMA.ROM   32768 bytes    same size
